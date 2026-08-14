@@ -13,10 +13,14 @@ This document describes the OAuth 2.1 authorization implementation for Model Con
 - Scope selection from WWW-Authenticate, Protected Resource Metadata, and AS metadata
 - Scope upgrade on 403 insufficient_scope (SEP-835)
 - Automatic token refresh
+- Enterprise-Managed Authorization with caller-provided ID-JAGs
 - Authorized HTTP Client implementation
 - Injectable OAuth HTTP client for custom network environments
 
 ## Usage Guide
+
+For enterprise SSO using the stable MCP Enterprise-Managed Authorization
+extension, see [Enterprise-Managed Authorization](ENTERPRISE_MANAGED_AUTHORIZATION.md).
 
 ### 1. Enable Features
 

@@ -65,6 +65,17 @@ A client demonstrating the OAuth 2.0 Client Credentials flow from SEP-1046.
 - Authenticates without an interactive browser or callback server
 - Establishes an authorized connection and retrieves the available tools
 
+### Enterprise-Managed Authorization (`auth/identity_assertion.rs`)
+
+A self-contained client-side Enterprise-Managed Authorization example.
+
+- Runs separate mock enterprise IdP and MCP authorization server origins in process
+- Performs the simulated RFC 8693 IdP exchange inside the host callback
+- Obtains a fresh opaque ID-JAG through `IdentityAssertionProvider`
+- Exchanges it with the RFC 7523 JWT Bearer Grant
+- Demonstrates pinned issuer discovery and ordinary access-token caching
+- Uses no external IdP or Keycloak installation
+
 
 ### Sampling Standard I/O Client (`sampling_stdio.rs`)
 
@@ -118,6 +129,9 @@ cargo run -p mcp-client-examples --example clients_oauth_client
 # Run the OAuth Client Credentials example
 cargo run -p mcp-client-examples --example clients_client_credentials -- \
   <server_url> <client_id> <client_secret>
+
+# Run the in-process Enterprise-Managed Authorization example
+cargo run -p mcp-client-examples --example clients_identity_assertion
 
 # Run the sampling standard I/O client example
 cargo run -p mcp-client-examples --example clients_sampling_stdio

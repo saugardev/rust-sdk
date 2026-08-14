@@ -20,6 +20,11 @@ server: []
 
 client:
   # Informational OAuth extension scenarios.
+  # The current EMA scenario supplies IdP inputs but no independently trusted
+  # Resource Authorization Server issuer. Passing it would require selecting
+  # the issuer from resource-server-controlled metadata, which the SDK's
+  # pinned-issuer client deliberately forbids. Remove this entry when the
+  # runner adds the issuer to its trusted client context.
   - auth/enterprise-managed-authorization
   - auth/dpop
   - auth/dpop-nonce

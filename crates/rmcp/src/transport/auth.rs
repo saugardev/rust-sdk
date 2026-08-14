@@ -28,6 +28,15 @@ use tracing::{debug, warn};
 
 use crate::transport::common::http_header::HEADER_MCP_PROTOCOL_VERSION;
 
+mod identity_assertion;
+
+use identity_assertion::IdentityAssertionFlow;
+pub use identity_assertion::{
+    ID_JAG_GRANT_PROFILE, IdentityAssertionClientAuthMethod, IdentityAssertionClientCredentials,
+    IdentityAssertionConfig, IdentityAssertionProvider, IdentityAssertionProviderError,
+    JWT_BEARER_GRANT_TYPE, SecretAssertion,
+};
+
 const DEFAULT_HTTP_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_OAUTH_HTTP_RESPONSE_BODY_BYTES: usize = 1024 * 1024;
 const MAX_OAUTH_DISCOVERY_REDIRECTS: usize = 10;
@@ -568,6 +577,12 @@ pub enum AuthError {
     #[error("Client credentials error: {0}")]
     ClientCredentialsError(String),
 
+    #[error("Identity assertion provider failed")]
+    IdentityAssertionProviderFailed,
+
+    #[error("Identity assertion authorization failed: {0}")]
+    IdentityAssertionAuthorizationFailed(String),
+
     #[cfg(feature = "auth-client-credentials-jwt")]
     #[error("JWT signing error: {0}")]
     JwtSigningError(String),
@@ -577,6 +592,7 @@ pub enum AuthError {
 #[derive(Debug, Clone, Deserialize, Serialize, Default)]
 #[non_exhaustive]
 pub struct AuthorizationMetadata {
+    #[serde(default)]
     pub authorization_endpoint: String,
     pub token_endpoint: String,
     pub registration_endpoint: Option<String>,
@@ -585,6 +601,11 @@ pub struct AuthorizationMetadata {
     pub scopes_supported: Option<Vec<String>>,
     pub response_types_supported: Option<Vec<String>>,
     pub code_challenge_methods_supported: Option<Vec<String>>,
+    /// OAuth grant profiles supported by this authorization server.
+    ///
+    /// Enterprise-Managed Authorization servers advertise
+    /// `urn:ietf:params:oauth:grant-profile:id-jag` here.
+    pub authorization_grant_profiles_supported: Option<Vec<String>>,
     // allow additional fields
     #[serde(flatten)]
     pub additional_fields: HashMap<String, serde_json::Value>,
@@ -874,6 +895,10 @@ type Credentials = (String, Option<OAuthTokenResponse>);
 pub const EXTENSION_OAUTH_CLIENT_CREDENTIALS: &str =
     "io.modelcontextprotocol/oauth-client-credentials";
 
+/// MCP Enterprise-Managed Authorization extension identifier.
+pub const EXTENSION_ENTERPRISE_MANAGED_AUTHORIZATION: &str =
+    "io.modelcontextprotocol/enterprise-managed-authorization";
+
 /// JWT signing algorithm for private_key_jwt authentication (SEP-1046)
 #[cfg(feature = "auth-client-credentials-jwt")]
 #[derive(Debug, Clone, Copy)]
@@ -1034,6 +1059,7 @@ pub struct AuthorizationManager {
     /// OIDC Dynamic Client Registration `application_type` (SEP-837)
     application_type: Option<String>,
     allow_missing_issuer: bool,
+    identity_assertion: Option<IdentityAssertionFlow>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1281,6 +1307,7 @@ impl AuthorizationManager {
             discovered_resource: RwLock::new(None),
             application_type: Some(DEFAULT_APPLICATION_TYPE.to_string()),
             allow_missing_issuer: false,
+            identity_assertion: None,
         };
 
         Ok(manager)
@@ -1518,6 +1545,14 @@ impl AuthorizationManager {
 
     /// get client id and credentials
     pub async fn get_credentials(&self) -> Result<Credentials, AuthError> {
+        if let Some(client_id) = self.identity_assertion_client_id() {
+            let stored = self.credential_store.load().await?;
+            return Ok((
+                client_id.to_string(),
+                stored.and_then(|credentials| credentials.token_response),
+            ));
+        }
+
         let client_id = self
             .oauth_client
             .as_ref()
@@ -2147,6 +2182,13 @@ impl AuthorizationManager {
     /// so the caller can re-prompt the user. Infrastructure errors (e.g. store
     /// I/O failures, misconfigured client) are propagated as-is.
     pub(crate) async fn try_refresh_or_reauth(&self) -> Result<String, AuthError> {
+        if self.identity_assertion.is_some() {
+            return self
+                .exchange_identity_assertion()
+                .await
+                .map(|token| token.access_token().secret().to_string());
+        }
+
         match self.refresh_token().await {
             Ok(new_creds) => {
                 tracing::info!("Refreshed access token.");
@@ -6493,6 +6535,7 @@ mod tests {
             scopes_supported: None,
             response_types_supported: Some(vec!["code".to_string()]),
             code_challenge_methods_supported: Some(vec!["S256".to_string()]),
+            authorization_grant_profiles_supported: None,
             additional_fields: std::collections::HashMap::new(),
         };
         manager.set_metadata(metadata);
@@ -6551,6 +6594,7 @@ mod tests {
             scopes_supported: None,
             response_types_supported: Some(vec!["code".to_string()]),
             code_challenge_methods_supported: Some(vec!["S256".to_string()]),
+            authorization_grant_profiles_supported: None,
             additional_fields: std::collections::HashMap::new(),
         };
         manager.set_metadata(metadata);
@@ -6582,6 +6626,7 @@ mod tests {
             scopes_supported: None,
             response_types_supported: Some(vec!["code".to_string()]),
             code_challenge_methods_supported: Some(vec!["S256".to_string()]),
+            authorization_grant_profiles_supported: None,
             additional_fields: std::collections::HashMap::new(),
         };
         manager.set_metadata(metadata);

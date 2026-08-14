@@ -101,9 +101,12 @@ pub use auth::JwtSigningAlgorithm;
 pub use auth::{
     AuthClient, AuthError, AuthorizationManager, AuthorizationRequest, AuthorizationSession,
     AuthorizedHttpClient, ClientCredentialsConfig, CredentialStore,
-    EXTENSION_OAUTH_CLIENT_CREDENTIALS, InMemoryCredentialStore, InMemoryStateStore,
-    OAuthHttpClient, OAuthHttpClientError, OAuthHttpClientFuture, OAuthHttpRedirectPolicy,
-    OAuthHttpRequest, ScopeUpgradeConfig, StateStore, StoredAuthorizationState, StoredCredentials,
+    EXTENSION_ENTERPRISE_MANAGED_AUTHORIZATION, EXTENSION_OAUTH_CLIENT_CREDENTIALS,
+    ID_JAG_GRANT_PROFILE, IdentityAssertionClientAuthMethod, IdentityAssertionClientCredentials,
+    IdentityAssertionConfig, IdentityAssertionProvider, IdentityAssertionProviderError,
+    InMemoryCredentialStore, InMemoryStateStore, JWT_BEARER_GRANT_TYPE, OAuthHttpClient,
+    OAuthHttpClientError, OAuthHttpClientFuture, OAuthHttpRedirectPolicy, OAuthHttpRequest,
+    ScopeUpgradeConfig, SecretAssertion, StateStore, StoredAuthorizationState, StoredCredentials,
     WWWAuthenticateParams,
 };
 

@@ -55,7 +55,7 @@ in separate steps against `conformance/expected-failures-extensions.yaml`:
 | --------------------------------------- | ---------- | ------ |
 | `auth/client-credentials-basic`         | extension  | ✅ Pass |
 | `auth/client-credentials-jwt`           | extension  | ✅ Pass |
-| `auth/enterprise-managed-authorization` | extension  | ❌ Expected failure (not implemented by the conformance client) |
+| `auth/enterprise-managed-authorization` | extension  | ❌ Expected failure (runner omits the trusted AS issuer required by the client security boundary) |
 | `auth/wif-jwt-bearer`                   | 2026-07-28 draft | ❌ Expected failure (WIF / SEP-1933, draft) |
 | `tasks-*` (SEP-2663)                    | extension  | ❌ 9 expected failures · ⏭️ 1 upstream-skipped |
 

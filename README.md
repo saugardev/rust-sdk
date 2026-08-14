@@ -1789,6 +1789,9 @@ See [examples](examples/README.md).
 
 See [Oauth_support](docs/OAUTH_SUPPORT.md) for details.
 
+For enterprise SSO with caller-provided ID-JAGs, see
+[Enterprise-Managed Authorization](docs/ENTERPRISE_MANAGED_AUTHORIZATION.md).
+
 ## Related Resources
 
 - [MCP Specification](https://modelcontextprotocol.io/specification/2026-07-28)

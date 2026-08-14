@@ -42,21 +42,54 @@ where
         };
         match call(auth_token.clone()).await {
             Err(StreamableHttpError::AuthRequired(challenge)) => {
-                // One silent recovery attempt: refresh the rejected token and
-                // retry only when the refresh actually produced a new one.
-                let Some(sent_token) = auth_token else {
-                    return Err(StreamableHttpError::AuthRequired(challenge));
-                };
-                let refreshed = {
+                // One silent recovery attempt. Re-check after acquiring the
+                // manager lock so concurrent 401s reuse the first exchange.
+                let recovered = {
                     let manager = self.auth_manager.lock().await;
-                    manager.try_refresh_or_reauth().await
+                    match manager.get_access_token().await {
+                        Ok(current)
+                            if auth_token
+                                .as_deref()
+                                .is_none_or(|sent| sent != current.as_str()) =>
+                        {
+                            Ok(current)
+                        }
+                        _ => manager.try_refresh_or_reauth().await,
+                    }
                 };
-                match refreshed {
-                    Ok(fresh_token) if fresh_token != sent_token => call(Some(fresh_token)).await,
+                match recovered {
+                    Ok(fresh_token)
+                        if auth_token
+                            .as_deref()
+                            .is_none_or(|sent| sent != fresh_token.as_str()) =>
+                    {
+                        call(Some(fresh_token)).await
+                    }
                     Ok(_) => Err(StreamableHttpError::AuthRequired(challenge)),
                     Err(error) => {
-                        debug!("token refresh after server rejection failed: {error}");
+                        debug!("token recovery after server rejection failed: {error}");
                         Err(StreamableHttpError::AuthRequired(challenge))
+                    }
+                }
+            }
+            Err(StreamableHttpError::InsufficientScope(error)) => {
+                let Some(required_scope) = error.required_scope.as_deref() else {
+                    return Err(StreamableHttpError::InsufficientScope(error));
+                };
+                let upgraded = {
+                    let manager = self.auth_manager.lock().await;
+                    manager
+                        .exchange_identity_assertion_for_scope(
+                            required_scope,
+                            auth_token.as_deref(),
+                        )
+                        .await
+                };
+                match upgraded {
+                    Ok(token) => call(Some(token)).await,
+                    Err(auth_error) => {
+                        debug!("scope upgrade after server rejection failed: {auth_error}");
+                        Err(StreamableHttpError::InsufficientScope(error))
                     }
                 }
             }
